@@ -65,10 +65,18 @@ netstat -ano | findstr :8765
 
 ### The MCP bridge died, but the listener is alive
 
-**Fix:** talk to the listener directly — `POST http://127.0.0.1:<port>` with
+**Fix:** talk to the listener directly — `POST http://127.0.0.1:<port>` with `Content-Type: application/json`,
+the header `X-UEFN-MCP-Token` holding the contents of `%LOCALAPPDATA%\uefn-mcp\listener-<port>.token` (0.6.1 and later) and
 `{"command": "<tool name>", "params": {...}}` (the same commands the MCP tools send; `execute_python` takes
 `{"code": "..."}`). A `504` means the command is still running in the editor. Smoke-test the bridge itself with
 `python tests/test_mcp_server_offline.py`, then reconnect the server in Claude Code (`/mcp`).
+
+### "HTTP 401: Missing or wrong X-UEFN-MCP-Token"
+
+**Cause:** the client did not send the token of the listener on that port (a script written before 0.6.1, or a
+token read from an earlier start). **Fix:** read `%LOCALAPPDATA%\uefn-mcp\listener-<port>.token` on every request and send it as `X-UEFN-MCP-Token`;
+`mcp_server.py` does. A 403 means a wrong `Host` or an `Origin` header (a browser), a 415 a `Content-Type` other than
+`application/json`.
 
 ## Command Errors
 

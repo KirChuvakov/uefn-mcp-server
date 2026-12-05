@@ -10,12 +10,14 @@ Or auto-start via init_unreal.py.
 """
 
 import atexit
+import hmac
 import io
 import json
 import math
 import os
 import queue
 import re
+import secrets
 import socket
 import sys
 import threading
@@ -32,7 +34,8 @@ import unreal
 # ---------------------------------------------------------------------------
 
 # 0.3.3: rotations take named axes; static-mesh tools use crash-safe reads only (0.5.0 safety fixes).
-PROTOCOL_VERSION = "0.4.0"
+# 0.4.1: every POST carries the per-start token (TOKEN_HEADER); Host, Origin and Content-Type are checked.
+PROTOCOL_VERSION = "0.4.1"
 VERSION_SUFFIX = "by EndoWorlds"
 
 try:
@@ -46,6 +49,7 @@ TICK_BATCH_LIMIT = 5
 HTTP_TIMEOUT_SEC = 30.0
 POLL_INTERVAL_SEC = 0.02
 STALE_CLEANUP_SEC = 60.0
+TOKEN_HEADER = "X-UEFN-MCP-Token"
 LOG_RING_SIZE = 200
 ERROR_LOG_SIZE = 50
 TASK_LOG_SIZE = 200
@@ -3274,6 +3278,81 @@ def _cmd_verse_check_editable_coverage(
 
 
 # ---------------------------------------------------------------------------
+# Request authentication
+# ---------------------------------------------------------------------------
+# Any program on the machine, a web page in the user's browser included, can reach 127.0.0.1. So the
+# listener makes a random token at every start, writes it to a file only the user's account reads
+# (listener-<port>.token under %LOCALAPPDATA%\uefn-mcp), and runs a command only when the request
+# carries it in TOKEN_HEADER. A browser cannot read that file, cannot send a JSON Content-Type
+# cross-origin without a preflight (which this server never answers), always sends Origin on a POST,
+# and after DNS rebinding sends its own Host: each of those is refused.
+
+
+def _token_dir() -> str:
+    """Folder of the token files; UEFN_MCP_TOKEN_DIR overrides it (tests)."""
+    override = os.environ.get("UEFN_MCP_TOKEN_DIR")
+    if override:
+        return override
+    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    return os.path.join(base, "uefn-mcp")
+
+
+def _token_path(port: int) -> str:
+    return os.path.join(_token_dir(), f"listener-{int(port)}.token")
+
+
+def _write_token(port: int) -> str:
+    """Make a fresh token for the listener on `port` and write it where clients read it."""
+    token = secrets.token_urlsafe(32)
+    folder = _token_dir()
+    os.makedirs(folder, exist_ok=True)
+    path = _token_path(port)
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="ascii") as fh:
+        fh.write(token)
+    os.replace(tmp, path)
+    return token
+
+
+def _remove_token(port: int, token: Optional[str]) -> None:
+    """Delete the token file of `port` if it still holds this listener's token."""
+    if not port or not token:
+        return
+    path = _token_path(port)
+    try:
+        with open(path, encoding="ascii") as fh:
+            if fh.read().strip() != token:
+                return  # another listener took the port since
+        os.remove(path)
+    except OSError:
+        pass
+
+
+def _request_refusal(method: str, headers: Any, port: int, token: Optional[str]):
+    """Why a request must be refused, as (HTTP status, message), or None when it may run.
+
+    GET (status, version, command list) needs no token but must come from a local client: the Host
+    is 127.0.0.1:<port> or localhost:<port> and there is no Origin. A POST runs a command and needs
+    all of that, a JSON Content-Type and the token.
+    """
+    host = (headers.get("Host") or "").strip().lower()
+    if host not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+        return 403, f"Host '{host}' refused: use http://127.0.0.1:{port}"
+    if headers.get("Origin") is not None:
+        return 403, "Requests from a web page (Origin header) are refused"
+    if method != "POST":
+        return None
+    ctype = (headers.get("Content-Type") or "").split(";")[0].strip().lower()
+    if ctype != "application/json":
+        return 415, "Content-Type must be application/json"
+    sent = headers.get(TOKEN_HEADER) or ""
+    if not token or not hmac.compare_digest(sent.encode("utf-8", "replace"), token.encode("ascii")):
+        return 401, (f"Missing or wrong {TOKEN_HEADER}: send the token from {_token_path(port)} "
+                     "(uefn-mcp-server 0.6.1 or later does)")
+    return None
+
+
+# ---------------------------------------------------------------------------
 # HTTP Server
 # ---------------------------------------------------------------------------
 
@@ -3292,8 +3371,21 @@ class _MCPHandler(BaseHTTPRequestHandler):
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError, OSError):
             pass  # client disconnected (e.g. heartbeat timeout) — safe to ignore
 
+    def _refused(self, method: str) -> bool:
+        """Send the refusal and return True when the request may not run (see _request_refusal)."""
+        port = self.server.server_address[1]
+        refusal = _request_refusal(method, self.headers, port, getattr(self.server, "auth_token", None))
+        if refusal is None:
+            return False
+        code, message = refusal
+        _log(f"Refused {method} from {self.client_address[0]}: {message}", "warning")
+        self._send_json(code, json.dumps({"success": False, "error": message}).encode())
+        return True
+
     def do_GET(self) -> None:
         """Health check and tool manifest."""
+        if self._refused("GET"):
+            return
         _metrics["last_client_ping"] = time.time()
         body = json.dumps({
             "status": "ok",
@@ -3305,9 +3397,13 @@ class _MCPHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         """Execute a command."""
-        _metrics["last_client_ping"] = time.time()
+        # Read the body before any refusal: closing a socket with unread data resets it on Windows,
+        # and the client would see a dropped connection instead of the refusal.
         content_length = int(self.headers.get("Content-Length", 0))
         raw = self.rfile.read(content_length)
+        if self._refused("POST"):
+            return
+        _metrics["last_client_ping"] = time.time()
         try:
             body = json.loads(raw)
         except json.JSONDecodeError as e:
@@ -4286,7 +4382,9 @@ def start_listener(port: int = 0, show_status: bool = True) -> int:
     if port == 0:
         port = _find_free_port()
 
+    token = _write_token(port)
     unreal._mcp_server = _ExclusiveHTTPServer(("127.0.0.1", port), _MCPHandler)
+    unreal._mcp_server.auth_token = token
     unreal._mcp_bound_port = port
 
     unreal._mcp_server_thread = threading.Thread(
@@ -4322,6 +4420,7 @@ def stop_listener() -> None:
     unreal._mcp_server.shutdown()
     if unreal._mcp_server_thread is not None:
         unreal._mcp_server_thread.join(timeout=3.0)
+    _remove_token(unreal._mcp_bound_port, getattr(unreal._mcp_server, "auth_token", None))
 
     unreal._mcp_server = None
     unreal._mcp_server_thread = None
@@ -4372,6 +4471,7 @@ def _release_resources_at_python_shutdown() -> None:
             srv.server_close()
         except Exception:
             pass
+        _remove_token(getattr(unreal, "_mcp_bound_port", 0), getattr(srv, "auth_token", None))
         unreal._mcp_server = None
         unreal._mcp_server_thread = None
         unreal._mcp_bound_port = 0

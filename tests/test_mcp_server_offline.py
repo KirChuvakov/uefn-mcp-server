@@ -88,7 +88,7 @@ def _check() -> dict:
     names = set(out["tools"])
     assert out["init"]["serverInfo"]["name"] == "uefn-mcp"
     instructions = out["init"].get("instructions") or ""
-    assert "v0.6.0" in instructions and "uefn_launch_project" in instructions and "Most Recent Project" in instructions
+    assert "v0.6.1" in instructions and "uefn_launch_project" in instructions and "Most Recent Project" in instructions
     assert '"pitch"' in instructions and "has_vertex_colors" in instructions and "[experimental]" in instructions
     assert "unreleased" not in instructions and "desktop_" not in instructions
     assert len(out["tools"]) == len(names), "duplicate tool names"

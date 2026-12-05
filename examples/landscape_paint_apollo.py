@@ -26,8 +26,14 @@ MIXON = False   # Layer1 patches at low weight look like bare earth: off
 
 
 def send(cmd, params, timeout=600):
+    # The listener (0.6.1+) runs a command only with the token it wrote at start.
+    token_file = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "uefn-mcp", "listener-8765.token")
+    headers = {"Content-Type": "application/json"}
+    if os.path.exists(token_file):
+        with open(token_file, encoding="ascii") as fh:
+            headers["X-UEFN-MCP-Token"] = fh.read().strip()
     req = urllib.request.Request("http://127.0.0.1:8765", data=json.dumps({"command": cmd, "params": params}).encode(),
-                                 headers={"Content-Type": "application/json"}, method="POST")
+                                 headers=headers, method="POST")
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode())
 

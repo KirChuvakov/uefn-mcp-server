@@ -46,6 +46,28 @@ REQUEST_TIMEOUT = 30.0
 # whose meaning changed are not sent to an older listener (see _require_protocol).
 SAFETY_PROTOCOL = (0, 3, 3)
 
+# 0.6.1: the listener (protocol 0.4.1) runs a command only with the token it wrote at start to
+# listener-<port>.token in this folder; the path logic mirrors _token_dir in uefn_listener.py.
+TOKEN_HEADER = "X-UEFN-MCP-Token"
+
+
+def _token_dir() -> str:
+    override = os.environ.get("UEFN_MCP_TOKEN_DIR")
+    if override:
+        return override
+    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    return os.path.join(base, "uefn-mcp")
+
+
+def _read_token(port: int) -> Optional[str]:
+    """The token of the listener on `port`, or None (no file: an older listener, which needs none)."""
+    try:
+        with open(os.path.join(_token_dir(), f"listener-{int(port)}.token"), encoding="ascii") as fh:
+            return fh.read().strip() or None
+    except OSError:
+        return None
+
+
 _discovered_port: Optional[int] = None
 _listener_protocol: Optional[str] = None  # "version" reported by the listener's GET /
 
@@ -142,15 +164,28 @@ def _send_command(command: str, params: Optional[dict] = None, timeout: float = 
     url = f"http://127.0.0.1:{port}"
 
     payload = json.dumps({"command": command, "params": params or {}}).encode()
+    headers = {"Content-Type": "application/json"}
+    token = _read_token(port)
+    if token:
+        headers[TOKEN_HEADER] = token
     req = urllib.request.Request(
         url,
         data=payload,
-        headers={"Content-Type": "application/json"},
+        headers=headers,
         method="POST",
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             body = json.loads(resp.read().decode())
+    except urllib.error.HTTPError as e:
+        # The listener answered with an error status: never resend (the command may have run).
+        try:
+            detail = json.loads(e.read().decode()).get("error") or e.reason
+        except Exception:
+            detail = e.reason
+        if e.code == 504:
+            raise TimeoutError(f"Command '{command}' timed out in UEFN: {detail}") from e
+        raise RuntimeError(f"UEFN listener refused '{command}' (HTTP {e.code}): {detail}") from e
     except urllib.error.URLError as e:
         # Port may have changed — invalidate cache and retry once
         if _discovered_port is not None:
@@ -264,7 +299,7 @@ def _device_value_may_be_rotator(value_type: str, value: Any) -> bool:
 mcp = FastMCP(
     "uefn-mcp",
     instructions=(
-        "MCP server for controlling UEFN (Unreal Editor for Fortnite). v0.6.0.\n\n"
+        "MCP server for controlling UEFN (Unreal Editor for Fortnite). v0.6.1.\n\n"
         "Capabilities: actors, assets, levels, viewport, landscapes, materials, Niagara, "
         "animations, static meshes, data tables, asset validation, device @editables, "
         "Play-In-Editor control (playtest_start/stop/status), StaticMeshActor scatter "

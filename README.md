@@ -16,6 +16,19 @@ Claude Code  <--stdio-->  MCP Server (mcp_server.py)  <--HTTP 127.0.0.1:8765--> 
 - **Crash recovery** — the UEFN session tools read the editor state and relaunch UEFN after a crash; see [UEFN session and crash recovery](#uefn-session-and-crash-recovery)
 - **No input simulation** — the server never sends mouse or keyboard input; tools that are hard to undo are tagged [experimental](#experimental-tools)
 
+## What's new in 0.6.1 (security)
+
+- **The listener runs commands only for local clients that hold its token.** Before 0.6.1 any program on the machine
+  could send it a command, including a web page open in the browser, and `execute_python` runs any Python in the
+  editor. The listener now writes a random token at every start to `%LOCALAPPDATA%\uefn-mcp\listener-<port>.token`, and runs a command only with that token in
+  `X-UEFN-MCP-Token`, `Content-Type: application/json`, a `127.0.0.1` / `localhost` Host and no `Origin` header.
+  `mcp_server.py` sends the token by itself. **Update both the server and the listener** (pull, then reopen the
+  project); your own scripts that POST to the listener need the header ([architecture](docs/architecture.md),
+  "POST /"). Reported by Dmitry Sergeev ([@SergeevDmitry](https://github.com/SergeevDmitry)), found with
+  [mcp-scanner](https://github.com/devlab-group/mcp-scanner).
+- The MCP server no longer resends a command after the listener answered with an error status (a 504 could run a
+  command twice).
+
 ## What's new in 0.6.0
 
 - **Landscape** (`landscape_tools.py` + `landscape_heights.py`, 7 tools, listener protocol 0.4.0): `landscape_info`,

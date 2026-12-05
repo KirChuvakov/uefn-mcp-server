@@ -3,6 +3,28 @@
 Release versions of the repo. The listener also reports a protocol version in `ping` (`PROTOCOL_VERSION` in
 `uefn_listener.py`); it changes only when the listener/server wire format changes.
 
+## 0.6.1 — 2026-12-05
+
+Security release. Listener protocol 0.4.1 (was 0.4.0).
+
+### Security
+- The listener ran any command from any local HTTP client, a web page in the user's browser included (a `text/plain`
+  POST needs no CORS preflight), and `execute_python` runs arbitrary Python in the editor process. Now the listener
+  makes a random token at every start, writes it to `%LOCALAPPDATA%\uefn-mcp\listener-<port>.token` (`UEFN_MCP_TOKEN_DIR` overrides the folder) and refuses: a
+  POST without that token in `X-UEFN-MCP-Token` (401), a POST whose `Content-Type` is not `application/json` (415),
+  and any request with an `Origin` header or a `Host` other than `127.0.0.1:<port>` / `localhost:<port>` (403, which
+  also stops DNS rebinding). Refusals are logged in the Output Log and run nothing. Reported by Dmitry Sergeev
+  (https://github.com/SergeevDmitry), found with mcp-scanner (https://github.com/devlab-group/mcp-scanner).
+- `mcp_server.py` reads the token file and sends it; so does `examples/landscape_paint_apollo.py`.
+
+### Fixed
+- `mcp_server.py` took an HTTP error answer (401, 504) for a lost listener and sent the command again: after a 504 a
+  command could run twice. It now reports the listener's error once.
+
+### Tests
+- `tests/test_listener_auth_offline.py`: the real handler on a free port; a command runs with the token, every
+  refusal case runs nothing, and the MCP server sends the token.
+
 ## 0.6.0 — 2026-11-19
 
 117 MCP tools. Listener protocol 0.4.0 (was 0.3.3): new landscape commands; the landscape tools refuse an older listener.

@@ -158,6 +158,14 @@ Each MCP tool is a thin wrapper:
 `version` is the listener protocol (`PROTOCOL_VERSION`); the MCP server reads it during port discovery.
 
 **POST /** — Execute a command
+
+Since 0.6.1 (protocol 0.4.1) a POST runs only when it carries the listener's token. The listener makes a random
+token at every start and writes it to `%LOCALAPPDATA%\uefn-mcp\listener-<port>.token` (`UEFN_MCP_TOKEN_DIR` overrides the folder); a client reads that file
+and sends it as `X-UEFN-MCP-Token`. Every request (GET too) must also have `Host: 127.0.0.1:<port>` or
+`localhost:<port>` and no `Origin` header, and a POST must have `Content-Type: application/json`. Anything else gets
+401, 403 or 415 and runs nothing. Why: any program on the machine can reach 127.0.0.1, a web page in the user's
+browser included, and `execute_python` runs any Python. GET needs no token: it only reports status and commands.
+
 ```json
 // Request
 {
