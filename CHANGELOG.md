@@ -7,8 +7,9 @@ Release versions of the repo. The listener also reports a protocol version in `p
 
 ### Fixed
 - `execute_python` refuses, before anything is sent, editor Python that matches a call which crashed UEFN
-  (EXCEPTION_ACCESS_VIOLATION from python311): the static-mesh metadata getters, an export of a world or of the
-  selected level actors (T3D), an asset-registry query over `VerseClass`. The list is `PYTHON_CRASH_PATTERNS` in
+  (EXCEPTION_ACCESS_VIOLATION from python311): a walk over every level actor (`get_all_level_actors`; three crashes
+  on 2026-12-07 while Python wrapped the player spawner), the static-mesh metadata getters, an export of a world or
+  of the selected level actors (T3D), an asset-registry query over `VerseClass`. The list is `PYTHON_CRASH_PATTERNS` in
   `mcp_server.py`; a new crash adds its pattern there and a case to `tests/test_python_crash_guard_offline.py`.
 
 ## 0.6.1 — 2026-12-05

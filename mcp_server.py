@@ -362,12 +362,17 @@ PYTHON_CRASH_PATTERNS = [
      r"(?s)(?=.*\b(AssetExportTask|run_asset_export_task|Exporter)\b)"
      r"(?=.*(get_world\s*\(|get_editor_world\s*\(|\.umap|['\"]selected['\"]|ExporterT3D|\.t3d\b|"
      r"copy_selected_actors))",
-     "exporting a level (T3D, selected actors) crashed UEFN on 2026-12-07; export assets one by one instead "
+     "a level export (T3D, selected actors) ran in a call that crashed UEFN on 2026-12-07; export assets one by one "
      "(FBX of a mesh or animation is fine)"),
+    ("a walk over every level actor",
+     r"get_all_level_actors\s*\(|get_all_actors_of_class\s*\(",
+     "UEFN crashed three times on 2026-12-07 (EXCEPTION_ACCESS_VIOLATION reading 0x28) while Python walked the level "
+     "and wrapped BP_Creative_Player_Spawner_Prop_C; address actors by the path spawn_actor returned, or list them "
+     "through Epic's Toolsets (EditorToolset.LevelToolset)"),
     ("asset-registry scan of Verse classes",
      r"['\"]VerseClass['\"]",
-     "an asset-registry query over VerseClass crashed UEFN on 2026-12-07; find a Verse device by its level actor "
-     "or the Verse digest"),
+     "an asset-registry query over VerseClass ran in a call that crashed UEFN on 2026-12-07; read the Verse digest "
+     "instead"),
 ]
 
 
@@ -396,9 +401,9 @@ def execute_python(code: str) -> str:
         # Get world name
         result = unreal.EditorLevelLibrary.get_editor_world().get_name()
 
-        # List all static mesh actors
-        actors = actor_sub.get_all_level_actors()
-        result = [a.get_actor_label() for a in actors if a.get_class().get_name() == 'StaticMeshActor']
+        # Move an actor spawn_actor returned (address it by its path; a walk over every level actor is refused)
+        a = unreal.find_object(None, actor_path)
+        a.set_actor_location(unreal.Vector(0, 0, 100), False, False)
 
         # Create a material
         mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(

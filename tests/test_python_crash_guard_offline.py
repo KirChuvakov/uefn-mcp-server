@@ -21,6 +21,9 @@ REFUSED = {
         "unreal.Exporter.run_asset_export_task(t)\n"),
     "editor world export": "unreal.Exporter.run_asset_export_task(make(unreal.EditorLevelLibrary.get_editor_world()))",
     "t3d file": "t = unreal.AssetExportTask(); t.filename = 'C:/x/probe.t3d'",
+    # 2026-12-07, three crashes: a walk over every level actor (Python wraps the player spawner, then 0x28)
+    "actor walk": "for a in actor_sub.get_all_level_actors(): a.get_actor_label()",
+    "actor walk by class": "unreal.GameplayStatics.get_all_actors_of_class(w, cls)",
     # 2026-12-07: asset-registry scan over Verse classes
     "verse class scan": "f = unreal.ARFilter(class_paths=[unreal.TopLevelAssetPath('/Script/Verse', 'VerseClass')])",
     # 2026-09-30: static-mesh metadata getters
