@@ -348,6 +348,37 @@ def ping() -> str:
     return json.dumps(result, indent=2)
 
 
+# -- execute_python crash guard -------------------------------------------------
+# Editor Python calls that killed UEFN (EXCEPTION_ACCESS_VIOLATION in the Engine DLL, called from python311).
+# A crash loses every unsaved change and the user's editor, so such code is refused before it is sent.
+# Each entry: (name, regex over the code, why). Add a pattern the day a call crashes the editor.
+PYTHON_CRASH_PATTERNS = [
+    ("static-mesh metadata getters",
+     r"\b(has_vertex_colors|get_lod_count|get_number_verts|get_number_materials|get_simple_collision_count|"
+     r"get_collision_complexity|get_convex_collision_count|get_lod_screen_sizes|get_num_uv_channels|"
+     r"get_num_triangles|get_num_sections)\s*\(|agg_geom\s*\.\s*export_text",
+     "UEFN 42.20 crashed on these getters (2026-09-30); use staticmesh_get_info or asset-registry tags"),
+    ("export of a world or level actors",
+     r"(?s)(?=.*\b(AssetExportTask|run_asset_export_task|Exporter)\b)"
+     r"(?=.*(get_world\s*\(|get_editor_world\s*\(|\.umap|['\"]selected['\"]|ExporterT3D|\.t3d\b|"
+     r"copy_selected_actors))",
+     "exporting a level (T3D, selected actors) crashed UEFN on 2026-12-07; export assets one by one instead "
+     "(FBX of a mesh or animation is fine)"),
+    ("asset-registry scan of Verse classes",
+     r"['\"]VerseClass['\"]",
+     "an asset-registry query over VerseClass crashed UEFN on 2026-12-07; find a Verse device by its level actor "
+     "or the Verse digest"),
+]
+
+
+def python_crash_risk(code: str) -> Optional[str]:
+    """The reason `code` is refused, or None. Matches the code text only (comments included)."""
+    for name, pattern, why in PYTHON_CRASH_PATTERNS:
+        if re.search(pattern, code):
+            return f"{name}: {why}"
+    return None
+
+
 @mcp.tool(**experimental("Execute Python in UEFN"))
 def execute_python(code: str) -> str:
     """[experimental] Ask the user to confirm before each call. Execute arbitrary Python code inside the UEFN editor.
@@ -387,6 +418,10 @@ def execute_python(code: str) -> str:
         threading.Thread(target=show_window, daemon=True).start()
         result = "Window opened"
     """
+    risk = python_crash_risk(code)
+    if risk:
+        return ("Refused, nothing was sent to the editor: this code matches a call that crashed UEFN ("
+                + risk + "). Rewrite it without that call.")
     result = _send_command("execute_python", {"code": code})
     parts = []
     if result.get("stdout"):
