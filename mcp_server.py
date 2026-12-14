@@ -2002,6 +2002,18 @@ landscape_tools.register(mcp, _send_command)
 
 
 # ---------------------------------------------------------------------------
+# LEGO Brick Editor
+# ---------------------------------------------------------------------------
+# Build models in bricks held by studs, and Kragle bricks into static meshes without the editor dialog:
+# staging, checks against the bricks, batch approval, cleanup. The work runs in the listener
+# (lego_listener.py). See docs/lego.md.
+
+import lego_tools
+
+lego_tools.register(mcp, _send_command)
+
+
+# ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
 

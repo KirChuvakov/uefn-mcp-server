@@ -9,7 +9,7 @@ Claude Code  <--stdio-->  MCP Server (mcp_server.py)  <--HTTP 127.0.0.1:8765--> 
                                    '--files / Win32 ---->  editor log, settings ini, processes   (uefn_status / uefn_launch_project / ...)
 ```
 
-- **117 tools**: actors, assets, levels, viewport, landscapes (heights, paint layers, material, T3D), materials, Niagara, animations, static meshes, data tables, asset validation, device `@editable` wiring, Play-In-Editor control, StaticMeshActor scatter, Verse source introspection, Verse compile/push, Verse code navigation, UEFN session status / launch, and arbitrary Python execution
+- **124 tools**: actors, assets, levels, viewport, landscapes (heights, paint layers, material, T3D), LEGO Brick Editor (build in bricks, Kragle), materials, Niagara, animations, static meshes, data tables, asset validation, device `@editable` wiring, Play-In-Editor control, StaticMeshActor scatter, Verse source introspection, Verse compile/push, Verse code navigation, UEFN session status / launch, and arbitrary Python execution
 - **Zero C++ compilation** — pure Python, works across UEFN versions
 - **Main-thread safe** — all `unreal.*` calls dispatched via editor tick callback
 - **Autostart** — the listener starts by itself when a project opens (see [Auto-start](#auto-start))

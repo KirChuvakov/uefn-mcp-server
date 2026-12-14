@@ -2868,6 +2868,19 @@ def _cmd_landscape_paste(offset: List[float] = None) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# LEGO Brick Editor: build in bricks, Kragle without the dialog (lego_listener.py, docs/lego.md)
+# ---------------------------------------------------------------------------
+
+try:
+    if _SCRIPT_DIR not in sys.path:
+        sys.path.append(_SCRIPT_DIR)
+    import lego_listener
+    lego_listener.install(_register)
+except Exception as _lego_err:  # a missing or broken LEGO module must not stop the listener
+    unreal.log_warning(f"[MCP] LEGO commands not loaded: {_lego_err}")
+
+
+# ---------------------------------------------------------------------------
 # Verse introspection (regex-based .verse file parsing)
 # ---------------------------------------------------------------------------
 
