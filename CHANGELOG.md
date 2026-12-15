@@ -5,6 +5,23 @@ Release versions of the repo. The listener also reports a protocol version in `p
 
 ## Unreleased
 
+### Added — LEGO Brick Editor (`lego_tools.py`, `lego_listener.py`, 7 tools)
+- `lego_build_bricks`: builds a model from a shape (voxel layers plus extra parts, or a JSON shape file) in bricks
+  that bond the row below and are all held by studs (`lego_build.py`), places them as Brick Editor bricks in one
+  undo step, checks them and takes three pictures. Worked example: `examples/lego_tree_from_reference.py`.
+- Kragle without the dialog: `lego_kragle` / `lego_kragle_batch` stage meshes with checks against the bricks
+  (scale, colour ids, duplicates, bounds within 0.2 cm, vertex colours), previews and pictures;
+  `lego_kragle_accept` [experimental] makes the approved finals, re-checks them, then deletes their drafts;
+  `lego_kragle_discard` [experimental]; `lego_inspect_bricks`; `lego_kragle_staged`. The brick list is stored in
+  each final mesh (metadata `LegoKragle.Bricks`) so the model can be rebuilt as bricks.
+- Checks: parts that float or only touch from the side, a model in separate pieces (`lego_studs.py`), and colours
+  outside the Brick Editor presets (an error: only the presets are allowed). `docs/lego.md` lists the hard rules for
+  every model (no one-to-one copies, no LEGO sets or other people's MOCs as references, palette only) and how to
+  run Epic's LEGO validator on the level.
+- Offline tests: `tests/test_lego_studs_offline.py`, `tests/test_lego_build_offline.py`.
+- Verified live on UEFN 44.00 (LEGO template): Kragle batches, and two 300+ part trees built from a reference with
+  Epic's LEGO validator clean.
+
 ### Fixed
 - `execute_python` refuses, before anything is sent, editor Python that matches a call which crashed UEFN
   (EXCEPTION_ACCESS_VIOLATION from python311): a walk over every level actor (`get_all_level_actors`; three crashes

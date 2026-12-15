@@ -76,6 +76,14 @@ Seven tools, documented with the formats, the verified behaviour and the limits 
 `landscape_info`, `landscape_export_heights`, `landscape_set_heights` [experimental], `landscape_set_weights`
 [experimental], `landscape_set_material`, `landscape_export_t3d`, `landscape_paste_t3d` [experimental].
 
+## LEGO Brick Editor
+
+Seven tools, documented in [lego.md](lego.md) with the hard rules every model follows (no one-to-one copies,
+Brick Editor palette only, held by studs). `lego_build_bricks` builds a model from a shape in bricks that are all
+held by studs. The other six kragle Brick Editor bricks into static meshes without the editor dialog, in batches
+with checks and approval: `lego_inspect_bricks`, `lego_kragle`, `lego_kragle_batch`, `lego_kragle_staged`,
+`lego_kragle_accept` [experimental], `lego_kragle_discard` [experimental].
+
 ## System
 
 ### `ping`
