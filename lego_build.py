@@ -24,8 +24,10 @@ SIZE: Dict[int, Tuple[int, int, int]] = {
     3009: (1, 6, 3), 3003: (2, 2, 3), 6143: (2, 2, 3), 98100: (2, 2, 3), 3002: (2, 3, 3), 3001: (2, 4, 3),
     44237: (2, 6, 3), 93888: (2, 8, 3), 87081: (4, 4, 3), 64644: (1, 1, 5), 6233: (3, 3, 6), 3943: (4, 4, 6),
 }
-# quarter circles 79491 / 30357: the yaw that turns the round edge toward a quadrant (sign x, sign y)
-QY = {(1, 1): 180, (-1, 1): 270, (-1, -1): 0, (1, -1): 90}
+# quarter circles 79491 / 30357: the yaw that turns the round edge toward a quadrant (sign x, sign y).
+# The two parts round different corners at yaw 0 (lego_studs.QUARTER), so the table is per part.
+QY_BY_PART = {p: {LS.quarter_side(p, y): y for y in (0, 90, 180, 270)} for p in LS.QUARTER}
+QY = QY_BY_PART[79491]
 # bricks brickify may use, biggest first: (part, w, d) at yaw 0
 FILL_BRICKS = [(93888, 2, 8), (44237, 2, 6), (3001, 2, 4), (3002, 2, 3), (3009, 1, 6), (3003, 2, 2), (3010, 1, 4),
                (3622, 1, 3), (3004, 1, 2), (3062, 1, 1)]

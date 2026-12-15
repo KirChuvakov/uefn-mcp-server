@@ -19,8 +19,17 @@ NO_STUDS = {
 # studs only on the middle 2x2 (rocket step 4x4), or all but the middle 2x2 (round 4x4 brick with a hole)
 CENTRE_ONLY = {3943}
 RING_ONLY = {87081}
-# quarter circles: no stud on the rounded corner cell
-QUARTER = {79491, 30357}
+# quarter circles: no stud on the rounded corner cell. The value is the side (sign x, sign y) the rounded corner
+# faces at yaw 0, measured on the gallery meshes (UEFN 44.00): 79491 rounds toward +x+y, 30357 toward +x-y.
+QUARTER = {79491: (1, 1), 30357: (1, -1)}
+
+
+def quarter_side(part: int, yaw: int = 0) -> Tuple[int, int]:
+    """The side (sign x, sign y) a quarter circle's rounded corner faces after a yaw (UE: +90 turns +x to +y)."""
+    sx, sy = QUARTER[part]
+    for _ in range(int(round(yaw / 90.0)) % 4):
+        sx, sy = -sy, sx
+    return sx, sy
 
 
 def stud_cells(part: int, w: int, d: int, yaw: int = 0) -> Set[Tuple[int, int]]:
@@ -33,8 +42,8 @@ def stud_cells(part: int, w: int, d: int, yaw: int = 0) -> Set[Tuple[int, int]]:
     if part in RING_ONLY:
         return {(i, j) for (i, j) in full if not (0 < i < w - 1 and 0 < j < d - 1)}
     if part in QUARTER:
-        corner = {0: (0, 0), 90: (w - 1, 0), 180: (w - 1, d - 1), 270: (0, d - 1)}[yaw % 360]
-        return full - {corner}
+        sx, sy = quarter_side(part, yaw)
+        return full - {(w - 1 if sx > 0 else 0, d - 1 if sy > 0 else 0)}
     return full
 
 

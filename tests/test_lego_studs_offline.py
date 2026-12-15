@@ -41,8 +41,25 @@ def test_smooth_tops_hold_nothing():
 def test_special_tops():
     assert LS.stud_cells(3943, 4, 4) == {(1, 1), (1, 2), (2, 1), (2, 2)}
     assert (1, 1) not in LS.stud_cells(87081, 4, 4) and len(LS.stud_cells(87081, 4, 4)) == 12
-    assert LS.stud_cells(79491, 2, 2, 0) == {(1, 0), (0, 1), (1, 1)}
-    assert LS.stud_cells(79491, 2, 2, 180) == {(0, 0), (1, 0), (0, 1)}
+    # rounded corners as the gallery meshes have them: 79491 toward +x+y, 30357 toward +x-y at yaw 0
+    assert LS.stud_cells(79491, 2, 2, 0) == {(0, 0), (1, 0), (0, 1)}
+    assert LS.stud_cells(79491, 2, 2, 90) == {(0, 0), (1, 0), (1, 1)}
+    assert LS.stud_cells(79491, 2, 2, 180) == {(1, 0), (0, 1), (1, 1)}
+    assert LS.stud_cells(79491, 2, 2, 270) == {(0, 0), (0, 1), (1, 1)}
+    assert (2, 0) not in LS.stud_cells(30357, 3, 3, 0) and len(LS.stud_cells(30357, 3, 3, 0)) == 8
+    assert (2, 2) not in LS.stud_cells(30357, 3, 3, 90)
+
+
+def test_quarter_yaw_table_points_outward():
+    import lego_build as LB
+    for part, table in LB.QY_BY_PART.items():
+        for side, yaw in table.items():
+            assert LS.quarter_side(part, yaw) == side, (part, side, yaw)
+    # a 4x4 disc of 79491 around (2, 2): every inner cell keeps its stud, the outer corners are round
+    for (sx, sy), yaw in LB.QY.items():
+        studs = LS.stud_cells(79491, 2, 2, yaw)
+        inner = (0 if sx > 0 else 1, 0 if sy > 0 else 1)
+        assert inner in studs
 
 
 def test_grid_part_from_world_box():
